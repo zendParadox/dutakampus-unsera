@@ -1,0 +1,226 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ==================== ENUMS ====================
+
+enum Role {
+  KETUA
+  WAKIL
+  SEKRETARIS
+  HUMAS
+  PDD
+  ACARA
+  ALAT
+  PANITIA
+  JURI
+}
+
+enum InventoryStatus {
+  TERSEDIA
+  DIPINJAM
+  RUSAK
+  DIKEMBALIKAN
+}
+
+// ==================== MODELS ====================
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  scoringConfigs ScoringConfig[]
+  documents      Document[]
+  news           News[]
+  announcements  Announcement[]
+  galleryItems   GalleryItem[]
+  events         Event[]
+  inventoryItems InventoryItem[]
+  juryScores     JuryScore[]
+
+  @@map("users")
+}
+
+model ScoringConfig {
+  id            String   @id @default(cuid())
+  pembekalanPct Float    // X% - Dynamic dari Ketua
+  grandFinalPct Float    // Y% - Dynamic dari Ketua
+  isActive      Boolean  @default(true)
+  updatedBy     String
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [updatedBy], references: [id])
+
+  @@map("scoring_configs")
+}
+
+model Participant {
+  id              String   @id @default(cuid())
+  name            String
+  nim             String   @unique
+  jurusan         String
+  fakultas        String?
+  photo           String?
+  pembekalanScore Float?
+  grandFinalScore Float?
+  finalScore      Float?
+  rank            Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  juryScores JuryScore[]
+
+  @@map("participants")
+}
+
+model JuryScore {
+  id            String   @id @default(cuid())
+  participantId String
+  juryId        String
+  category      String   // e.g., "Wawancara", "Talent", "Penampilan"
+  score         Float
+  notes         String?
+  stage         String   // "PEMBEKALAN" or "GRAND_FINAL"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  jury        User        @relation(fields: [juryId], references: [id])
+
+  @@unique([participantId, juryId, category, stage])
+  @@map("jury_scores")
+}
+
+model Document {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  category    String   // "Surat", "Proposal", "LPJ", "Template"
+  year        String   // e.g., "2024/2025"
+  fileUrl     String
+  fileName    String
+  fileSize    Int
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [uploadedBy], references: [id])
+
+  @@map("documents")
+}
+
+model News {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  content     String
+  excerpt     String?
+  coverImage  String?
+  isPublished Boolean  @default(false)
+  publishedAt DateTime?
+  authorId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  author User @relation(fields: [authorId], references: [id])
+
+  @@map("news")
+}
+
+model Announcement {
+  id         String   @id @default(cuid())
+  title      String
+  message    String
+  priority   String   @default("normal") // "low", "normal", "high", "urgent"
+  targetRole String?  // null means all roles
+  isActive   Boolean  @default(true)
+  expiresAt  DateTime?
+  authorId   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  author User @relation(fields: [authorId], references: [id])
+
+  @@map("announcements")
+}
+
+model GalleryItem {
+  id          String   @id @default(cuid())
+  imageUrl    String
+  thumbnailUrl String?
+  caption     String?
+  albumName   String?  // e.g., "Hari 1 - Pembukaan"
+  eventDate   DateTime
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [uploadedBy], references: [id])
+
+  @@map("gallery_items")
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  date        DateTime
+  endDate     DateTime?
+  location    String?
+  category    String   // "Audisi", "Technical Meeting", "Karantina", etc.
+  color       String   @default("#3B82F6") // For calendar display
+  isPublic    Boolean  @default(true)
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [createdBy], references: [id])
+
+  @@map("events")
+}
+
+model InventoryItem {
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  quantity    Int             @default(1)
+  status      InventoryStatus @default(TERSEDIA)
+  pic         String          // Penanggung Jawab
+  location    String?
+  notes       String?
+  borrowedBy  String?
+  borrowedAt  DateTime?
+  returnedAt  DateTime?
+  createdBy   String
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  // Relations
+  user User @relation(fields: [createdBy], references: [id])
+
+  @@map("inventory_items")
+}
